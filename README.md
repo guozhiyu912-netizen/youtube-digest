@@ -18,7 +18,7 @@ YouTube Digest is a bring-your-own-key project installed locally from GitHub. It
 ## New in v1.2.0
 
 - Search transcript words or phrases and move through every match.
-- Use one Original, Chinese, or bilingual setting across Transcript, Overview, and Notes. New videos stay in Original by default.
+- Use one Original, Chinese, or bilingual setting across Transcript, Overview, and Notes. Videos without a saved choice open in bilingual mode.
 - Translate visible Overview and Notes content progressively in small cached batches.
 - Explain selected transcript text or save it directly as a timestamped note.
 - Keep your transcript position across navigation, with the panel closing automatically outside YouTube video pages.
