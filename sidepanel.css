@@ -1499,3 +1499,39 @@ body {
   color: var(--accent);
   background: var(--accent-dim);
 }
+
+.selection-vocabulary-btn {
+  flex: 1 0 auto;
+  padding: 8px 12px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: 600 12px var(--font-body);
+  cursor: pointer;
+}
+
+.selection-vocabulary-btn:hover:not(:disabled) {
+  background: var(--surface-raised);
+  color: var(--accent-hover);
+}
+
+.vocabulary-card {
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.vocabulary-card summary {
+  cursor: pointer;
+}
+
+.vocabulary-card small {
+  color: var(--text-muted);
+}
+
+.vocabulary-card a {
+  color: var(--accent-hover);
+}

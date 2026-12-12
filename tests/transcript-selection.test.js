@@ -60,7 +60,7 @@ test("the selection toolbar preserves selection and contains pointer events", ()
   );
   assert.match(
     source,
-    /tooltip\.style\.top =[\s\S]*tooltip\.style\.left =[\s\S]*tooltip\.style\.display = "flex"/,
+    /tooltip\.style\.visibility = "hidden";\s*tooltip\.style\.display = "flex";[\s\S]*?tooltip\.style\.left =[^;]+;\s*tooltip\.style\.visibility = "";/,
     "the toolbar must be positioned before it becomes visible",
   );
 });

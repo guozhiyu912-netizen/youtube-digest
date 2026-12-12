@@ -1476,6 +1476,11 @@ function switchTab(tabName) {
     });
   }
 
+  if (tabName === "vocabulary") {
+    document.getElementById("contentArea").scrollTop = 0;
+    void renderVocabulary();
+  }
+
   // Translate only the visible tab. This prevents hidden surfaces from using
   // tokens or competing with the batch queue the user is waiting for.
   if (tabName === "overview") {
@@ -1707,7 +1712,7 @@ function dismissSelectionActions(clearSelection = false) {
 
 /**
  * Sets up text selection handling in the transcript.
- * When the user selects text, shows Explain and Note actions.
+ * When the user selects text, shows Explain, Note, and vocabulary actions.
  */
 function setupExplainFeature() {
   const transcriptList = document.getElementById("transcriptList");
@@ -1732,14 +1737,17 @@ function setupExplainFeature() {
   tooltip.innerHTML = `
     <button class="explain-btn" type="button">Explain</button>
     <button class="selection-note-btn" type="button">Note</button>
+    <button class="selection-vocabulary-btn" type="button">生词</button>
   `;
   tooltip.style.display = "none";
   document.body.appendChild(tooltip);
 
   let selectedText = "";
   let selectedTimestamp = 0;
+  let selectedContext = "";
+  let selectedTranslation = "";
 
-  // Interacting with either action must preserve the transcript selection and
+  // Interacting with a toolbar action must preserve the transcript selection and
   // stay isolated from document and row click behavior.
   tooltip.addEventListener("mousedown", (event) => {
     event.preventDefault();
@@ -1778,14 +1786,27 @@ function setupExplainFeature() {
         const selectedRow = startElement?.closest(".transcript-entry");
         const rowSeconds = Number(selectedRow?.dataset.seconds);
         selectedTimestamp = Number.isFinite(rowSeconds) ? rowSeconds : 0;
+        selectedContext = selectedRow?.querySelector(
+          ".transcript-original, .transcript-text",
+        )?.textContent.trim() || "";
+        selectedTranslation = selectedRow?.querySelector(
+          ".transcript-translation:not(.translation-pending):not(.translation-error)",
+        )?.textContent.trim() || "";
 
         // Set the final coordinates while the toolbar is still hidden. If it
         // becomes visible first, Chrome paints it at its default left edge for
         // one frame before moving it to the selection center.
         const rect = range.getBoundingClientRect();
         tooltip.style.top = `${rect.bottom + window.scrollY + 8}px`;
-        tooltip.style.left = `${rect.left + rect.width / 2}px`;
+        tooltip.style.visibility = "hidden";
         tooltip.style.display = "flex";
+        const halfWidth = tooltip.offsetWidth / 2;
+        const center = Math.max(
+          halfWidth,
+          Math.min(window.innerWidth - halfWidth, rect.left + rect.width / 2),
+        );
+        tooltip.style.left = `${center}px`;
+        tooltip.style.visibility = "";
       } else {
         tooltip.style.display = "none";
       }
@@ -1815,6 +1836,37 @@ function setupExplainFeature() {
       tooltip.style.display = "none";
       await showExplanation(selectedText);
     });
+
+  tooltip.querySelector(".selection-vocabulary-btn").addEventListener("click", async (event) => {
+    if (!selectedText || !currentVideoId) return;
+    const button = event.currentTarget;
+    const entry = {
+      id: selectedText.replace(/\s+/g, " ").toLowerCase(),
+      text: selectedText,
+      context: selectedContext,
+      translation: selectedTranslation,
+      videoId: currentVideoId,
+      videoTitle: currentVideoTitle,
+      timestamp: selectedTimestamp,
+      mastered: false,
+    };
+
+    button.disabled = true;
+    try {
+      const added = await updateVocabulary((entries) => {
+        if (entries.some(({ id }) => id === entry.id)) return false;
+        entries.unshift(entry);
+        return true;
+      });
+      button.textContent = added ? "已收录" : "已存在";
+    } catch {
+      button.textContent = "保存失败";
+    }
+    setTimeout(() => {
+      button.textContent = "生词";
+      button.disabled = false;
+    }, 1000);
+  });
 
   // Save the exact selected words at the first selected transcript row. This
   // action does not move playback and does not ask the AI to rewrite the text.
@@ -2077,6 +2129,82 @@ async function updateCache() {
  * Loads and renders notes from storage.
  * @param {string|null} videoId - Filter by video ID, or null for all notes
  */
+const VOCABULARY_KEY = "ytd_vocabulary";
+
+async function loadVocabulary() {
+  const stored = await chrome.storage.local.get(VOCABULARY_KEY);
+  return stored[VOCABULARY_KEY] || [];
+}
+
+async function updateVocabulary(update) {
+  return navigator.locks.request(VOCABULARY_KEY, async () => {
+    const entries = await loadVocabulary();
+    if (!update(entries)) return false;
+    await chrome.storage.local.set({ [VOCABULARY_KEY]: entries });
+    return true;
+  });
+}
+
+async function renderVocabulary() {
+  const list = document.getElementById("vocabularyList");
+  const status = document.getElementById("vocabularyStatus");
+  status.textContent = "正在读取生词…";
+
+  try {
+    const entries = await loadVocabulary();
+    const pending = entries.filter((entry) => !entry.mastered).length;
+    status.textContent = entries.length
+      ? `待复习 ${pending} · 已掌握 ${entries.length - pending}`
+      : "在文字稿里选中单词或短语，点击「生词」加入复习本。";
+
+    const cards = entries
+      .sort((a, b) => Number(a.mastered) - Number(b.mastered))
+      .map((entry) => {
+        const card = document.createElement("details");
+        card.className = "vocabulary-card";
+        card.innerHTML = `
+          <summary><strong>${escapeHtml(entry.text)}</strong> <small>${entry.mastered ? "已掌握" : "待复习"}</small></summary>
+          ${entry.context ? `<p>${escapeHtml(entry.context)}</p>` : ""}
+          ${entry.translation ? `<p>${escapeHtml(entry.translation)}</p>` : ""}
+          <p><a href="https://www.youtube.com/watch?v=${encodeURIComponent(entry.videoId)}&amp;t=${Math.max(0, Math.floor(entry.timestamp))}s" target="_blank" rel="noopener noreferrer">${escapeHtml(entry.videoTitle || "回到视频原处")}</a></p>
+          <button class="enhance-btn" type="button" data-vocabulary-action="mastery">${entry.mastered ? "重新复习" : "标为已掌握"}</button>
+          <button class="enhance-btn" type="button" data-vocabulary-action="remove">移除</button>
+        `;
+
+        card.querySelectorAll("button").forEach((button) => {
+          button.addEventListener("click", async () => {
+            card.querySelectorAll("button").forEach((action) => {
+              action.disabled = true;
+            });
+            try {
+              await updateVocabulary((latest) => {
+                const index = latest.findIndex(({ id }) => id === entry.id);
+                if (index < 0) return false;
+                if (button.dataset.vocabularyAction === "remove") {
+                  latest.splice(index, 1);
+                } else {
+                  latest[index].mastered = !entry.mastered;
+                }
+                return true;
+              });
+              await renderVocabulary();
+            } catch {
+              status.textContent = "更新失败，请再试一次。";
+              card.querySelectorAll("button").forEach((action) => {
+                action.disabled = false;
+              });
+            }
+          });
+        });
+        return card;
+      });
+
+    list.replaceChildren(...cards);
+  } catch {
+    status.textContent = "读取失败，请重新打开生词本。";
+  }
+}
+
 async function loadNotes(videoId) {
   try {
     const result = await chrome.runtime.sendMessage({
