@@ -20,7 +20,7 @@ YouTube Digest 是一个需要自行提供 API Key 的开源项目，通过 GitH
 ## v1.2.0 更新
 
 - 搜索字幕中的单词或短语，并依次查看所有匹配位置。
-- 在 Transcript、Overview 和 Notes 中共用 Original、中文和双语设置。新视频默认保持 Original，不会自动消耗翻译 token。
+- 在 Transcript、Overview 和 Notes 中共用 Original、中文和双语设置。没有保存语言选择的视频默认使用双语模式。
 - 只翻译当前可见的 Overview 和 Notes 内容，并通过小批次渐进显示和缓存结果。
 - 选中字幕后，可以直接讲解内容或保存带时间戳的笔记。
 - 页面跳转后保留字幕阅读位置，并在离开 YouTube 视频页面时自动关闭侧边栏。
