@@ -580,8 +580,7 @@ async function startDigest(videoId, videoUrl) {
     resetTranscriptSearch();
     lastTranscriptScrollTop = 0;
     pendingTranscriptViewState = await loadTranscriptViewState(videoId);
-    // An unseen video always starts in Original, so opening it never spends
-    // translation tokens. A saved choice is restored only for this video.
+    // Restore this video's saved choice, or use the bilingual default.
     currentTranscriptMode = await loadDisplayLanguageMode(videoId);
     document
       .getElementById("contentArea")
@@ -2525,9 +2524,9 @@ async function loadDisplayLanguageMode(videoId) {
     const mode = stored?.[DISPLAY_LANGUAGE_MODE_KEY]?.[videoId]?.mode;
     currentTranscriptMode = DISPLAY_LANGUAGE_MODES.has(mode)
       ? mode
-      : "original";
+      : "bilingual";
   } catch (error) {
-    currentTranscriptMode = "original";
+    currentTranscriptMode = "bilingual";
   }
   setTranscriptModeButtons(currentTranscriptMode);
   return currentTranscriptMode;
