@@ -251,13 +251,13 @@ test("the header exposes one universal language control for all result tabs", ()
   assert.doesNotMatch(`${html}\n${js}`, /From video subtitles/);
 });
 
-test("new videos default to Original while returning videos restore their choice", async () => {
+test("new videos default to bilingual while returning videos restore their choice", async () => {
   const { loadDisplayLanguageMode, saveDisplayLanguageMode } =
     loadSidepanelHelpers();
 
-  await saveDisplayLanguageMode("video-a", "bilingual");
-  assert.equal(await loadDisplayLanguageMode("video-a"), "bilingual");
-  assert.equal(await loadDisplayLanguageMode("unseen-video"), "original");
+  await saveDisplayLanguageMode("video-a", "original");
+  assert.equal(await loadDisplayLanguageMode("video-a"), "original");
+  assert.equal(await loadDisplayLanguageMode("unseen-video"), "bilingual");
 });
 
 test("Overview shares the Transcript batch generation and retries when opened", () => {
